@@ -1,0 +1,38 @@
+import Phaser from './vendor/phaser.js';
+import {makeScene} from './engine/scene.js';
+import {MODES,Round} from './engine/rules.js';
+import {Sound} from './engine/audio.js';
+import {load,save} from './engine/storage.js';
+import theme from './themes/daisy/index.js';
+const $=s=>document.querySelector(s),state=load(),audio=new Sound(state.sound),round=new Round(state.mode,theme.special.every),stage=$('#stage'),offline=$('#offline'),soundBtn=$('#sound'),toast=$('#toast'),welcome=$('#welcome'),results=$('#results'),start=$('#start'),updateBtn=$('#update');
+let toastTimer,saveTimer,game,scene,ready=false,active=false,finished=false,lastSavedScore=0,lastRendered='';
+const fmt=n=>n.toLocaleString();
+function render(force=false){const time=round.remaining(performance.now()),best=state.best[round.mode],key=[round.mode,round.score,time,round.multiplier,round.power,round.streak,state.pops,state.sound,best].join('|');if(!force&&key===lastRendered)return;lastRendered=key;
+ $('#score').textContent=fmt(round.score);$('#time-label').textContent=round.mode==='rush'?'TIME':'BEST';$('#timer').textContent=round.mode==='rush'?time+'s':fmt(best);$('#timer').classList.toggle('urgent',round.mode==='rush'&&time<=10);$('#multiplier').textContent=round.multiplier+'×';$('#combo-fill').style.width=Math.min(100,round.streak/20*100)+'%';$('#power-fill').style.width=(round.power/round.powerGoal*100)+'%';$('.combo-meter').setAttribute('aria-valuenow',Math.min(round.streak,20));$('.power-meter').setAttribute('aria-valuenow',round.power);$('#power-count').textContent=round.power+'/'+round.powerGoal;$('#lifetime').textContent=fmt(state.pops)+' lifetime pops';soundBtn.setAttribute('aria-pressed',String(state.sound));soundBtn.textContent=state.sound?'♪':'♪̸';
+ for(const button of document.querySelectorAll('[data-mode]'))button.setAttribute('aria-pressed',String(button.dataset.mode===round.mode));$('#welcome-desc').textContent=MODES[round.mode].description;$('#hint').textContent=round.mode==='rush'?(round.deadline===null?'First pop starts the timer.':'Keep popping!') : round.mode==='combo'?'Pop matching groups for bonuses.':'Tap anything. Swipe everything.';
+}
+function notify(s){toast.textContent=s;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),1900)}
+function persist(){state.best[round.mode]=Math.max(state.best[round.mode],round.score);save(state)}
+function queueSave(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,300)}
+function reset(mode,showWelcome=false){persist();state.mode=mode;round.reset(mode);active=!showWelcome&&ready;finished=false;results.hidden=true;welcome.hidden=!showWelcome;lastSavedScore=state.best[mode];if(showWelcome){start.textContent=ready?'Let’s pop!':'Loading the yard…';start.disabled=!ready;}scene?.previous.clear();render(true);save(state);}
+function activate(){if(!ready)return;audio.unlock();active=true;finished=false;welcome.hidden=true;results.hidden=true;render(true);}
+function celebrate(){const dog=$('#daisy-meter');dog.classList.remove('wiggle');void dog.offsetWidth;dog.classList.add('wiggle')}
+function finish(){if(finished)return;finished=true;active=false;persist();$('#final-score').textContent=fmt(round.score);$('#result-message').textContent=round.score>lastSavedScore?'New personal best! Daisy approves.':'Daisy approves. Probably.';$('#result-details').textContent=fmt(round.pops)+' pops · '+round.bestChain+' best chain';results.hidden=false;render(true);}
+function canPop(){return ready&&active&&!round.ended&&!document.querySelector('dialog[open]')}
+function onPop(count,sound,sweep){if(!active)return null;const result=round.hit(count,performance.now(),{sweep});if(!result){if(round.ended)finish();return null;}state.pops+=count;state.best[round.mode]=Math.max(state.best[round.mode],round.score);if(sound)audio.play(sound);if(!sweep){try{navigator.vibrate?.(count>1?14:7)}catch{}if(result.leveled){celebrate();notify(result.multiplier+'× COMBO! Daisy approves.')}else if(count>=3){celebrate();notify(count+' MATCH CHAIN!')}else if(round.pops%19===0){notify(Phaser.Utils.Array.GetRandom(theme.lines));}}queueSave();render(true);return result;}
+soundBtn.onclick=()=>{state.sound=!state.sound;audio.enabled=state.sound;audio.unlock();if(state.sound)audio.play('pop');render(true);save(state)};
+for(const el of document.querySelectorAll('[data-mode]'))el.onclick=()=>{if(el.dataset.mode===round.mode&&!finished)return;audio.unlock();reset(el.dataset.mode,!active);if(active)notify(MODES[round.mode].description);};
+start.onclick=activate;$('#again').onclick=()=>{reset('rush');activate()};$('#back').onclick=()=>{reset('zen');activate()};$('#help').onclick=()=>$('#howto').showModal();
+for(const el of document.querySelectorAll('[data-close]'))el.onclick=()=>$('#'+el.dataset.close).close();
+const install=$('#install');let promptEvent;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e});if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)install.hidden=true;install.onclick=async()=>{if(promptEvent){await promptEvent.prompt();promptEvent=null;}else $('#install-help').showModal();};window.addEventListener('appinstalled',()=>install.hidden=true);
+window.addEventListener('pagehide',persist);document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();else updateFrame()});
+function updateFrame(){round.tick(performance.now());if(active&&round.ended)finish();render();}
+setInterval(updateFrame,100);
+function boot(){const PopScene=makeScene(theme,{mode:()=>round.mode,canPop,unlock:()=>audio.unlock(),onPop,toast:notify,special:()=>{audio.play('bark');celebrate();try{navigator.vibrate?.([35,30,35])}catch{}},ready:s=>{scene=s;ready=true;start.disabled=false;start.textContent='Let’s pop!';render(true);}});
+ game=new Phaser.Game({type:Phaser.AUTO,parent:stage,transparent:true,width:Math.max(1,stage.clientWidth),height:Math.max(1,stage.clientHeight),resolution:Math.min(window.devicePixelRatio||1,2),scale:{mode:Phaser.Scale.RESIZE},physics:{default:'matter',matter:{gravity:{y:1.15},enableSleeping:true,debug:false}},input:{activePointers:3},scene:[PopScene],render:{antialias:true,powerPreference:'high-performance'}});
+ const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(game?.scale&&w>0&&h>0&&(game.scale.width!==w||game.scale.height!==h))game.scale.resize(w,h)});ro.observe(stage);
+ // read-only diagnostics expose test state without adding gameplay controls.
+ window.popTherapy={version:'2.0.0',getSnapshot:()=>({mode:round.mode,score:round.score,pops:round.pops,remaining:round.remaining(performance.now()),multiplier:round.multiplier,power:round.power,ended:round.ended,active,ready,objects:scene?[...scene.objects].map(o=>({x:o.x,y:o.y,r:o.r,id:o.item.id,bodyRadius:o.body.circleRadius})):[]})};
+}
+render(true);try{boot()}catch(e){start.textContent='Unable to load – reopen to retry';console.error(e)}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').then(reg=>{const showUpdate=()=>{if(reg.waiting&&navigator.serviceWorker.controller)updateBtn.hidden=false};showUpdate();reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',showUpdate)});updateBtn.onclick=()=>reg.waiting?.postMessage({type:'SKIP_WAITING'});let updating=false;updateBtn.addEventListener('click',()=>updating=true);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updating)location.reload()});return navigator.serviceWorker.ready;}).then(()=>offline.textContent='Ready offline · v2.0').catch(()=>offline.textContent='Online play · offline setup unavailable');}else offline.textContent='Online play · offline not supported';

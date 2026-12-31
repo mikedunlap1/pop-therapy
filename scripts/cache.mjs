@@ -1,0 +1,7 @@
+import {readdir,readFile,writeFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import path from 'node:path';
+async function walk(dir){return (await Promise.all((await readdir(dir,{withFileTypes:true})).map(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]))).flat()}
+const files=(await walk('dist')).filter(f=>!f.endsWith('/sw.js')).sort();const hash=createHash('sha256');for(const f of files)hash.update(await readFile(f));const version='pop-therapy-'+hash.digest('hex').slice(0,14);const urls=['/',...files.map(f=>'/'+f.slice(5).replaceAll('\\','/'))];await writeFile('dist/sw.js',`const CACHE=${JSON.stringify(version)}, FILES=${JSON.stringify(urls)};
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
+self.addEventListener('message', e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting()});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('pop-therapy-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;if(e.request.mode==='navigate'){e.respondWith(caches.open(CACHE).then(c=>c.match('/')).then(r=>r||fetch(e.request)));return;}e.respondWith(caches.open(CACHE).then(c=>c.match(e.request)).then(r=>r||fetch(e.request)));});`);console.log('Offline cache:',urls.length,'files',version);
