@@ -25,25 +25,25 @@ function picture(label, colors) {
 export const skins = {
   daisy: { name: 'Daisy Pop', icon: '🐶', power: 'Zoomies' },
   band: { name: 'Marching Band Director Pop', icon: '🥁', power: 'Finale',
-    backdrop: ['#762860', '#21153d'], motif: '♫',
-    items: [['student', '🙄'], ['parent', '😤'], ['drum', '🥁'], ['trumpet', '🎺'], ['sheet', '🎼'], ['whistle', '📣']],
+    backdrop: ['#23754c', '#0c3829'], motif: '♫',
+    items: [['shako','plumed hat'],['drum','snare drum'],['drill','drill book'],['parent','band parent'],['student','sleepy marcher']],
     lines: ['From the top. Again.', 'Someone missed rehearsal.', 'Please read the band email.'] },
   ra: { name: 'Ohio State RA Pop', icon: '🌰', power: 'Room Check',
-    backdrop: ['#a62838', '#340e19'], motif: 'O',
-    items: [['freshman', '🙃'], ['door', '🚪'], ['buckeye', '🌰'], ['pizza', '🍕'], ['football', '🏈'], ['crossed-m', '❌M']],
+    backdrop: ['#ba0c2f', '#474c52'], motif: 'O',
+    items: [['crossed-m','crossed-out M'],['buckeye','buckeye nut'],['freshman','freshman'],['jacket','varsity jacket']],
     lines: ['Quiet hours started an hour ago.', 'Who propped the door open?', 'That M had to go.'] }
 };
 
 export function makeTheme(id) {
   const skin = skins[id];
   if (id === 'daisy') return daisy;
-  const mascot = picture(skin.icon);
+  const mascot = '/src/media/' + skin.items[0][0] + '.webp';
   return {
     ...skin,
     background: picture(skin.motif, skin.backdrop),
     mascot, peek: mascot, resting: mascot,
-    items: skin.items.map(([id, icon]) => ({
-      id, asset: picture(icon), weight: 10, radius: 30, color: 0xffda8c, sound: 'pop'
+    items: skin.items.map(([id, label]) => ({
+      id, label, asset: '/src/media/' + id + '.webp', weight: 10, radius: 30, color: 0xffda8c, sound: 'pop'
     })),
     special: { name: skin.power.toUpperCase() + '!', every: 50, sound: 'clink' }
   };

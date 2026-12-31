@@ -4,17 +4,23 @@
   <img src="/assets/daisy/logo.webp" alt="Daisy’s Pop Therapy">
   <h1 id="picker-title">Choose your game</h1>
   <fieldset><legend>Skin</legend>
-    <label><input type="radio" name="skin" value="daisy" checked> 🐶 Daisy Pop</label>
-    <label><input type="radio" name="skin" value="band"> 🥁 Marching Band Director Pop</label>
-    <label><input type="radio" name="skin" value="ra"> 🌰 Ohio State RA Pop</label>
+    <label><input type="radio" name="skin" value="daisy" checked> <img class="skin-token" alt="" src="/assets/daisy/peek.webp"> Daisy Pop</label>
+    <label><input type="radio" name="skin" value="band"> <img class="skin-token" alt="" src="/src/media/shako.webp"> Marching Band Director Pop</label>
+    <label><input type="radio" name="skin" value="ra"> <img class="skin-token" alt="" src="/src/media/buckeye.webp"> Ohio State RA Pop</label>
   </fieldset>
   <fieldset class="picker-modes"><legend>Mode</legend>
-    <label><input type="radio" name="play-mode" value="zen" checked> Zen</label>
+    <label><input type="radio" name="play-mode" value="drop" checked> Target Drop</label>
+    <label><input type="radio" name="play-mode" value="zen"> Zen</label>
     <label><input type="radio" name="play-mode" value="combo"> Combo</label>
     <label><input type="radio" name="play-mode" value="rush"> Rush</label>
   </fieldset>
-  <button id="play" class="primary">Play</button>
-</section><section class="shell" hidden>
+  <p id="mode-detail">Catch the pictured item. Four catches advance the wave. Three mistakes end the run.</p><button id="play" class="primary">Play</button>
+</section><section id="drop" hidden aria-label="Target Drop">
+<header><h1>Target Drop</h1><button class="drop-sound round" aria-label="Toggle sound">♪</button><button class="drop-menu secondary">Game menu</button></header>
+<div class="drop-order"><img class="target-image" alt=""><strong class="target-label"></strong></div>
+<div class="drop-stats"></div><div class="drop-arena"><div class="drop-field"></div>
+<div class="drop-result overlay" hidden><h2>Run complete</h2><p></p><button class="primary drop-retry">Play again</button></div></div>
+<p class="drop-feedback" role="status"></p></section><section class="shell" hidden>
  <header><div class="brand"><img class="mini-daisy" src="/assets/daisy/peek.webp" alt=""><div><span>Daisy’s</span><h1>Pop Therapy</h1></div></div><div class="header-actions"><button id="choose" class="round" aria-label="Choose skin and mode">☰</button><button id="help" class="round" aria-label="How to play">?</button><button id="sound" class="round" aria-label="Toggle sound" aria-pressed="true">♪</button></div></header>
  <nav class="mode-switch" aria-label="Choose game mode"><button data-mode="zen" aria-pressed="true">🌿 Zen</button><button data-mode="combo" aria-pressed="false">✦ Combo</button><button data-mode="rush" aria-pressed="false">⚡ Rush</button></nav>
  <div class="hud"><div class="stat"><small>SCORE</small><strong id="score">0</strong></div><div class="stat"><small id="time-label">BEST</small><strong id="timer">0</strong></div><div class="stat combo-stat"><small>COMBO</small><strong id="multiplier">1×</strong></div></div>
@@ -27,5 +33,5 @@
  <div id="offline" class="offline" role="status">Preparing offline play…</div><button id="update" class="update" hidden>Update available — reload</button>
 </section></main>
 <dialog id="install-help"><h2>Take Daisy with you.</h2><p>On iPhone: open Safari, tap Share, then Add to Home Screen. Open the app icon and wait for “Ready offline.”</p><p>On Android or desktop, use your browser’s install option. Offline data may be cleared by your device.</p><button class="primary" data-close="install-help">Got it</button></dialog>
-<dialog id="howto"><img src="/assets/daisy/peek.webp" alt="" class="help-daisy"><h2>How to play</h2><p><b>Zen:</b> Pop anything, anytime. No timer.</p><p><b>Combo:</b> Tap matching touching toys to pop the whole group. Rapid pops boost the multiplier up to 5×.</p><p><b>Rush:</b> 60 seconds from the first pop. Get your best score.</p><p>Fill the power meter with 50 manual pops for a board-clearing dash. Every mode works with swipes.</p><button class="primary" data-close="howto">Let’s pop</button></dialog>
+<dialog id="howto"><a href="/src/media/CREDITS.txt" target="_blank" rel="noopener">Sound credits</a><img src="/assets/daisy/peek.webp" alt="" class="help-daisy"><h2>How to play</h2><p><b>Zen:</b> Pop anything, anytime. No timer.</p><p><b>Combo:</b> Tap matching touching toys to pop the whole group. Rapid pops boost the multiplier up to 5×.</p><p><b>Rush:</b> 60 seconds from the first pop. Get your best score.</p><p>Fill the power meter with 50 manual pops for a board-clearing dash. Every mode works with swipes.</p><button class="primary" data-close="howto">Let’s pop</button></dialog>
 <script type="module" src="/src/main.js"></script></body></html>

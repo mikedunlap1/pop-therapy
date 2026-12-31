@@ -1,3 +1,4 @@
+import {startDrop} from './engine/drop.js';
 import Phaser from './vendor/phaser.js';
 import {makeScene} from './engine/scene.js';
 import {MODES,Round} from './engine/rules.js';
@@ -30,12 +31,26 @@ window.addEventListener('pagehide',persist);document.addEventListener('visibilit
 function updateFrame(){round.tick(performance.now());if(active&&round.ended)finish();render();}
 setInterval(updateFrame,100);
 const picker=$('#picker'), shell=$('.shell'), play=$('#play');
-$('input[name="play-mode"][value="'+state.mode+'"]').checked=true;
+const pickerDetail=$('#mode-detail');
+function syncPicker(){
+ const mode=$('input[name=play-mode]:checked').value;
+ pickerDetail.textContent=mode==='drop'?'Catch the pictured item. Four catches advance the wave. Three mistakes end the run.':MODES[mode].description;
+ document.body.dataset.skin=$('input[name=skin]:checked').value;
+}
+const dropSound=$('.drop-sound');
+function syncDropSound(){
+ dropSound.setAttribute('aria-pressed',String(state.sound));
+ dropSound.textContent=state.sound?'♪':'♪̸';
+}
+dropSound.onclick=()=>{soundBtn.click();syncDropSound()};
+picker.onchange=syncPicker;
+syncPicker();
 $('#choose').onclick=()=>{
  persist();
  active=false;
  shell.hidden=true;
  picker.hidden=false;
+ syncPicker();
  play.focus();
 };
 function configureSkin(nextSkin){
@@ -55,6 +70,16 @@ play.onclick=()=>{
  const nextSkin=$('input[name=skin]:checked').value;
  const mode=$('input[name=play-mode]:checked').value;
  picker.hidden=true;
+ if(mode==='drop'){
+   syncDropSound();
+   active=false;
+   game?.loop.sleep();
+   startDrop(makeTheme(nextSkin),audio,()=>{state.pops++;queueSave();},()=>{
+     persist();picker.hidden=false;syncPicker();play.focus();
+   });
+   return;
+ }
+ game?.loop.wake();
  shell.hidden=false;
  const begin=()=>{
    configureSkin(nextSkin);
@@ -75,7 +100,7 @@ function boot(){const PopScene=makeScene(theme,{mode:()=>round.mode,canPop,unloc
  game=new Phaser.Game({type:Phaser.AUTO,parent:stage,transparent:true,width:Math.max(1,stage.clientWidth),height:Math.max(1,stage.clientHeight),resolution:Math.min(window.devicePixelRatio||1,2),scale:{mode:Phaser.Scale.RESIZE},physics:{default:'matter',matter:{gravity:{y:1.15},enableSleeping:true,debug:false}},input:{activePointers:3},scene:[PopScene],render:{antialias:true,powerPreference:'high-performance'}});
  observer=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(game?.scale&&w>0&&h>0&&(game.scale.width!==w||game.scale.height!==h))game.scale.resize(w,h)});observer.observe(stage);
  // read-only diagnostics expose test state without adding gameplay controls.
- window.popTherapy={version:'3.0.0',getSnapshot:()=>({skin,mode:round.mode,score:round.score,pops:round.pops,remaining:round.remaining(performance.now()),multiplier:round.multiplier,power:round.power,ended:round.ended,active,ready,objects:scene?[...scene.objects].map(o=>({x:o.x,y:o.y,r:o.r,id:o.item.id,bodyRadius:o.body.circleRadius})):[]})};
+ window.popTherapy={version:'4.0.0',getSnapshot:()=>({skin,mode:round.mode,score:round.score,pops:round.pops,remaining:round.remaining(performance.now()),multiplier:round.multiplier,power:round.power,ended:round.ended,active,ready,objects:scene?[...scene.objects].map(o=>({x:o.x,y:o.y,r:o.r,id:o.item.id,bodyRadius:o.body.circleRadius})):[]})};
 }
 render(true);
-if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').then(reg=>{const showUpdate=()=>{if(reg.waiting&&navigator.serviceWorker.controller)updateBtn.hidden=false};showUpdate();reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',showUpdate)});updateBtn.onclick=()=>reg.waiting?.postMessage({type:'SKIP_WAITING'});let updating=false;updateBtn.addEventListener('click',()=>updating=true);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updating)location.reload()});return navigator.serviceWorker.ready;}).then(()=>offline.textContent='Ready offline · v3.0').catch(()=>offline.textContent='Online play · offline setup unavailable');}else offline.textContent='Online play · offline not supported';
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').then(reg=>{const showUpdate=()=>{if(reg.waiting&&navigator.serviceWorker.controller)updateBtn.hidden=false};showUpdate();reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',showUpdate)});updateBtn.onclick=()=>reg.waiting?.postMessage({type:'SKIP_WAITING'});let updating=false;updateBtn.addEventListener('click',()=>updating=true);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updating)location.reload()});return navigator.serviceWorker.ready;}).then(()=>offline.textContent='Ready offline · v4.0').catch(()=>offline.textContent='Online play · offline setup unavailable');}else offline.textContent='Online play · offline not supported';
