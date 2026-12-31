@@ -3,7 +3,8 @@ import {makeScene} from './engine/scene.js';
 import {MODES,Round} from './engine/rules.js';
 import {Sound} from './engine/audio.js';
 import {load,save} from './engine/storage.js';
-import theme from './themes/daisy/index.js';
+import {makeTheme,skins} from './themes/index.js';
+let theme=makeTheme('daisy'), skin='daisy', observer;
 const $=s=>document.querySelector(s),state=load(),audio=new Sound(state.sound),round=new Round(state.mode,theme.special.every),stage=$('#stage'),offline=$('#offline'),soundBtn=$('#sound'),toast=$('#toast'),welcome=$('#welcome'),results=$('#results'),start=$('#start'),updateBtn=$('#update');
 let toastTimer,saveTimer,game,scene,ready=false,active=false,finished=false,lastSavedScore=0,lastRendered='';
 const fmt=n=>n.toLocaleString();
@@ -14,12 +15,12 @@ function render(force=false){const time=round.remaining(performance.now()),best=
 function notify(s){toast.textContent=s;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),1900)}
 function persist(){state.best[round.mode]=Math.max(state.best[round.mode],round.score);save(state)}
 function queueSave(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,300)}
-function reset(mode,showWelcome=false){persist();state.mode=mode;round.reset(mode);active=!showWelcome&&ready;finished=false;results.hidden=true;welcome.hidden=!showWelcome;lastSavedScore=state.best[mode];if(showWelcome){start.textContent=ready?'Let’s pop!':'Loading the yard…';start.disabled=!ready;}scene?.previous.clear();render(true);save(state);}
+function reset(mode,showWelcome=false){persist();state.mode=mode;$('input[name=play-mode][value='+mode+']').checked=true;round.reset(mode);active=!showWelcome&&ready;finished=false;results.hidden=true;welcome.hidden=!showWelcome;lastSavedScore=state.best[mode];if(showWelcome){start.textContent=ready?'Let’s pop!':'Loading the yard…';start.disabled=!ready;}scene?.previous.clear();render(true);save(state);}
 function activate(){if(!ready)return;audio.unlock();active=true;finished=false;welcome.hidden=true;results.hidden=true;render(true);}
 function celebrate(){const dog=$('#daisy-meter');dog.classList.remove('wiggle');void dog.offsetWidth;dog.classList.add('wiggle')}
-function finish(){if(finished)return;finished=true;active=false;persist();$('#final-score').textContent=fmt(round.score);$('#result-message').textContent=round.score>lastSavedScore?'New personal best! Daisy approves.':'Daisy approves. Probably.';$('#result-details').textContent=fmt(round.pops)+' pops · '+round.bestChain+' best chain';results.hidden=false;render(true);}
+function finish(){if(finished)return;finished=true;active=false;persist();$('#final-score').textContent=fmt(round.score);$('#result-message').textContent=round.score>lastSavedScore?'New personal best!':theme.lines[0];$('#result-details').textContent=fmt(round.pops)+' pops · '+round.bestChain+' best chain';results.hidden=false;render(true);}
 function canPop(){return ready&&active&&!round.ended&&!document.querySelector('dialog[open]')}
-function onPop(count,sound,sweep){if(!active)return null;const result=round.hit(count,performance.now(),{sweep});if(!result){if(round.ended)finish();return null;}state.pops+=count;state.best[round.mode]=Math.max(state.best[round.mode],round.score);if(sound)audio.play(sound);if(!sweep){try{navigator.vibrate?.(count>1?14:7)}catch{}if(result.leveled){celebrate();notify(result.multiplier+'× COMBO! Daisy approves.')}else if(count>=3){celebrate();notify(count+' MATCH CHAIN!')}else if(round.pops%19===0){notify(Phaser.Utils.Array.GetRandom(theme.lines));}}queueSave();render(true);return result;}
+function onPop(count,sound,sweep){if(!active)return null;const result=round.hit(count,performance.now(),{sweep});if(!result){if(round.ended)finish();return null;}state.pops+=count;state.best[round.mode]=Math.max(state.best[round.mode],round.score);if(sound)audio.play(sound);if(!sweep){try{navigator.vibrate?.(count>1?14:7)}catch{}if(result.leveled){celebrate();notify(result.multiplier+'× COMBO!')}else if(count>=3){celebrate();notify(count+' MATCH CHAIN!')}else if(round.pops%19===0){notify(Phaser.Utils.Array.GetRandom(theme.lines));}}queueSave();render(true);return result;}
 soundBtn.onclick=()=>{state.sound=!state.sound;audio.enabled=state.sound;audio.unlock();if(state.sound)audio.play('pop');render(true);save(state)};
 for(const el of document.querySelectorAll('[data-mode]'))el.onclick=()=>{if(el.dataset.mode===round.mode&&!finished)return;audio.unlock();reset(el.dataset.mode,!active);if(active)notify(MODES[round.mode].description);};
 start.onclick=activate;$('#again').onclick=()=>{reset('rush');activate()};$('#back').onclick=()=>{reset('zen');activate()};$('#help').onclick=()=>$('#howto').showModal();
@@ -28,11 +29,53 @@ const install=$('#install');let promptEvent;window.addEventListener('beforeinsta
 window.addEventListener('pagehide',persist);document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();else updateFrame()});
 function updateFrame(){round.tick(performance.now());if(active&&round.ended)finish();render();}
 setInterval(updateFrame,100);
-function boot(){const PopScene=makeScene(theme,{mode:()=>round.mode,canPop,unlock:()=>audio.unlock(),onPop,toast:notify,special:()=>{audio.play('bark');celebrate();try{navigator.vibrate?.([35,30,35])}catch{}},ready:s=>{scene=s;ready=true;start.disabled=false;start.textContent='Let’s pop!';render(true);}});
- game=new Phaser.Game({type:Phaser.AUTO,parent:stage,transparent:true,width:Math.max(1,stage.clientWidth),height:Math.max(1,stage.clientHeight),resolution:Math.min(window.devicePixelRatio||1,2),scale:{mode:Phaser.Scale.RESIZE},physics:{default:'matter',matter:{gravity:{y:1.15},enableSleeping:true,debug:false}},input:{activePointers:3},scene:[PopScene],render:{antialias:true,powerPreference:'high-performance'}});
- const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(game?.scale&&w>0&&h>0&&(game.scale.width!==w||game.scale.height!==h))game.scale.resize(w,h)});ro.observe(stage);
- // read-only diagnostics expose test state without adding gameplay controls.
- window.popTherapy={version:'2.0.0',getSnapshot:()=>({mode:round.mode,score:round.score,pops:round.pops,remaining:round.remaining(performance.now()),multiplier:round.multiplier,power:round.power,ended:round.ended,active,ready,objects:scene?[...scene.objects].map(o=>({x:o.x,y:o.y,r:o.r,id:o.item.id,bodyRadius:o.body.circleRadius})):[]})};
+const picker=$('#picker'), shell=$('.shell'), play=$('#play');
+$('input[name="play-mode"][value="'+state.mode+'"]').checked=true;
+$('#choose').onclick=()=>{
+ persist();
+ active=false;
+ shell.hidden=true;
+ picker.hidden=false;
+ play.focus();
+};
+function configureSkin(nextSkin){
+ skin=nextSkin;
+ theme=makeTheme(skin);
+ shell.dataset.skin=skin;
+ $('.brand span').textContent=skins[skin].name;
+ $('.mini-daisy').src=theme.peek;
+ $('#daisy-meter').src=theme.peek;
+ $('.result-daisy').src=theme.resting;
+ $('.result-daisy').alt='';
+ $('#power-name').textContent=skins[skin].power;
+ $('.power-meter').setAttribute('aria-label',skins[skin].power+' power');
 }
-render(true);try{boot()}catch(e){start.textContent='Unable to load – reopen to retry';console.error(e)}
-if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').then(reg=>{const showUpdate=()=>{if(reg.waiting&&navigator.serviceWorker.controller)updateBtn.hidden=false};showUpdate();reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',showUpdate)});updateBtn.onclick=()=>reg.waiting?.postMessage({type:'SKIP_WAITING'});let updating=false;updateBtn.addEventListener('click',()=>updating=true);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updating)location.reload()});return navigator.serviceWorker.ready;}).then(()=>offline.textContent='Ready offline · v2.0').catch(()=>offline.textContent='Online play · offline setup unavailable');}else offline.textContent='Online play · offline not supported';
+play.onclick=()=>{
+ audio.unlock();
+ const nextSkin=$('input[name=skin]:checked').value;
+ const mode=$('input[name=play-mode]:checked').value;
+ picker.hidden=true;
+ shell.hidden=false;
+ const begin=()=>{
+   configureSkin(nextSkin);
+   reset(mode);
+   boot();
+ };
+ if(game){
+   ready=false;
+   scene=null;
+   observer.disconnect();
+   game.events.once(Phaser.Core.Events.DESTROY,()=>queueMicrotask(begin));
+   game.destroy(true);
+   game=null;
+ }else begin();
+ $('#choose').focus();
+};
+function boot(){const PopScene=makeScene(theme,{mode:()=>round.mode,canPop,unlock:()=>audio.unlock(),onPop,toast:notify,special:()=>{audio.play(theme.special.sound);celebrate();try{navigator.vibrate?.([35,30,35])}catch{}},ready:s=>{scene=s;ready=true;active=true;start.disabled=false;start.textContent='Let’s pop!';render(true);}});
+ game=new Phaser.Game({type:Phaser.AUTO,parent:stage,transparent:true,width:Math.max(1,stage.clientWidth),height:Math.max(1,stage.clientHeight),resolution:Math.min(window.devicePixelRatio||1,2),scale:{mode:Phaser.Scale.RESIZE},physics:{default:'matter',matter:{gravity:{y:1.15},enableSleeping:true,debug:false}},input:{activePointers:3},scene:[PopScene],render:{antialias:true,powerPreference:'high-performance'}});
+ observer=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(game?.scale&&w>0&&h>0&&(game.scale.width!==w||game.scale.height!==h))game.scale.resize(w,h)});observer.observe(stage);
+ // read-only diagnostics expose test state without adding gameplay controls.
+ window.popTherapy={version:'3.0.0',getSnapshot:()=>({skin,mode:round.mode,score:round.score,pops:round.pops,remaining:round.remaining(performance.now()),multiplier:round.multiplier,power:round.power,ended:round.ended,active,ready,objects:scene?[...scene.objects].map(o=>({x:o.x,y:o.y,r:o.r,id:o.item.id,bodyRadius:o.body.circleRadius})):[]})};
+}
+render(true);
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').then(reg=>{const showUpdate=()=>{if(reg.waiting&&navigator.serviceWorker.controller)updateBtn.hidden=false};showUpdate();reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',showUpdate)});updateBtn.onclick=()=>reg.waiting?.postMessage({type:'SKIP_WAITING'});let updating=false;updateBtn.addEventListener('click',()=>updating=true);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updating)location.reload()});return navigator.serviceWorker.ready;}).then(()=>offline.textContent='Ready offline · v3.0').catch(()=>offline.textContent='Online play · offline setup unavailable');}else offline.textContent='Online play · offline not supported';

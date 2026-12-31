@@ -19,7 +19,8 @@ export function makeScene(theme,hooks){return class PopScene extends Phaser.Scen
  remove(o){if(!this.objects.delete(o))return false;o.shadow?.destroy();o.destroy();return true;}
  hit(x,y){if(this.sweeping||!hooks.canPop())return;let best=null,bestD=Infinity;for(const o of this.objects){const d=Math.hypot(x-o.x,y-o.y);if(d<o.r*1.2&&d<bestD){best=o;bestD=d;}}if(!best)return;
  const group=hooks.mode()==='combo'?connectedGroup(best,this.objects,7*this.unit):[best];
- const result=hooks.onPop(group.length,best.item.sound,false);if(!result)return;
+ const sound=group.some(object=>object.item.sound==='fart')?'fart':best.item.sound;
+ const result=hooks.onPop(group.length,sound,false);if(!result)return;
  group.forEach((o,i)=>this.pop(o,i===0,Math.min(120,i*24)));const big=group.length>1||result.leveled;
  this.label(x,y,group.length>1?group.length+' MATCH!  +'+result.points:'+'+result.points,big);
  if(big){this.burst(x,y,0xffdf70,9,true);this.celebrate();if(!this.reduced)this.cameras.main.shake(75,.003);}
