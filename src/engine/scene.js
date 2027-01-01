@@ -3,7 +3,7 @@ import {connectedGroup} from './rules.js';
 export function makeScene(theme,hooks){return class PopScene extends Phaser.Scene{
  constructor(){super('pop');this.objects=new Set();this.previous=new Map();this.sweeping=false;this.replenish=0;this.effects=0;this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;}
  preload(){this.load.image('background',theme.background);this.load.image('mascot',theme.mascot);this.load.image('peek',theme.peek);for(const item of theme.items)this.load.image(item.id,item.asset);}
- create(){this.bg=this.add.image(0,0,'background').setOrigin(.5);this.peek=this.add.image(0,0,'peek').setDepth(1).setOrigin(.5,1);this.bounds();this.scale.on('resize',this.resize,this);this.events.once('shutdown',()=>this.scale.off('resize',this.resize,this));this.input.on('pointerdown',p=>{if(!hooks.canPop())return;hooks.unlock();this.previous.set(p.id,{x:p.x,y:p.y});this.hit(p.x,p.y);});this.input.on('pointermove',p=>{if(!p.isDown||!hooks.canPop())return;const start=this.previous.get(p.id)||p;const distance=Math.hypot(p.x-start.x,p.y-start.y),steps=Math.min(30,Math.max(1,Math.ceil(distance/12)));for(let i=1;i<=steps;i++){const q=i/steps;this.hit(Phaser.Math.Linear(start.x,p.x,q),Phaser.Math.Linear(start.y,p.y,q));}this.previous.set(p.id,{x:p.x,y:p.y});});for(const event of ['pointerup','pointerupoutside'])this.input.on(event,p=>this.previous.delete(p.id));this.fill(true);hooks.ready(this);}
+ create(){this.bg=this.add.image(0,0,'background').setOrigin(.5);this.peek=this.add.image(0,0,'peek').setDepth(1).setOrigin(.5,1);this.hintRing=this.add.graphics().setDepth(4);this.hintDelay=1500;this.hintGroup=[];this.bounds();this.scale.on('resize',this.resize,this);this.events.once('shutdown',()=>this.scale.off('resize',this.resize,this));this.input.on('pointerdown',p=>{if(!hooks.canPop())return;hooks.unlock();this.previous.set(p.id,{x:p.x,y:p.y});this.hit(p.x,p.y);});this.input.on('pointermove',p=>{if(hooks.mode()==='combo'||!p.isDown||!hooks.canPop())return;const start=this.previous.get(p.id)||p;const distance=Math.hypot(p.x-start.x,p.y-start.y),steps=Math.min(30,Math.max(1,Math.ceil(distance/12)));for(let i=1;i<=steps;i++){const q=i/steps;this.hit(Phaser.Math.Linear(start.x,p.x,q),Phaser.Math.Linear(start.y,p.y,q));}this.previous.set(p.id,{x:p.x,y:p.y});});for(const event of ['pointerup','pointerupoutside'])this.input.on(event,p=>this.previous.delete(p.id));this.fill(true);hooks.ready(this);}
  bounds(){const w=this.scale.width,h=this.scale.height;const scale=Math.max(w/this.bg.width,h/this.bg.height);this.bg.setPosition(w/2,h/2).setScale(scale);this.matter.world.setBounds(0,-h*1.4,w,h*2.4-8,32,true,true,false,true);this.unit=Phaser.Math.Clamp(Math.min(w/385,h/405),.55,1.3);this.target=Phaser.Math.Clamp(Math.floor(w*h/(4100*this.unit*this.unit)),15,75);this.peek.setDisplaySize(90*this.unit,90*this.unit).setPosition(w-50*this.unit,Math.min(h*.27,95*this.unit));}
  resize(){this.bounds();for(const o of this.objects){o.setPosition(Phaser.Math.Clamp(o.x,o.r,Math.max(o.r,this.scale.width-o.r)),Phaser.Math.Clamp(o.y,-this.scale.height*.8,this.scale.height-o.r));o.setVelocity(0,0);}while(this.objects.size>this.target+5)this.remove([...this.objects][0]);}
  pick(){let n=Math.random()*theme.items.reduce((sum,i)=>sum+i.weight,0);return theme.items.find(i=>(n-=i.weight)<0)||theme.items[0];}
@@ -17,7 +17,7 @@ export function makeScene(theme,hooks){return class PopScene extends Phaser.Scen
  }
  fill(initial=false){if(initial){const w=this.scale.width,h=this.scale.height,cols=Math.max(3,Math.floor(w/(62*this.unit)));for(let i=0;i<this.target;i++){const row=Math.floor(i/cols);this.spawn((i%cols+.5)*w/cols,h-37*this.unit-row*62*this.unit-Phaser.Math.Between(0,8));}}else if(this.objects.size<this.target&&!this.sweeping)this.spawn();}
  remove(o){if(!this.objects.delete(o))return false;o.shadow?.destroy();o.destroy();return true;}
- hit(x,y){if(this.sweeping||!hooks.canPop())return;let best=null,bestD=Infinity;for(const o of this.objects){const d=Math.hypot(x-o.x,y-o.y);if(d<o.r*1.2&&d<bestD){best=o;bestD=d;}}if(!best)return;
+ hit(x,y){if(this.sweeping||!hooks.canPop())return;let best=null,bestD=Infinity;for(const o of this.objects){const d=Math.hypot(x-o.x,y-o.y);if(d<o.r*1.2&&d<bestD){best=o;bestD=d;}}if(!best)return;this.hintGroup=[];this.hintDelay=1500;
  const group=hooks.mode()==='combo'?connectedGroup(best,this.objects,7*this.unit):[best];
  const sound=group.some(object=>object.item.sound==='fart')?'fart':best.item.sound;
  const result=hooks.onPop(group.length,sound,false);if(!result)return;
@@ -43,5 +43,23 @@ export function makeScene(theme,hooks){return class PopScene extends Phaser.Scen
  this.tweens.add({targets:dog,x:this.scale.width+170,duration:850,ease:'Sine.InOut',onUpdate:()=>{dog.y=this.scale.height*.53+Math.sin(dog.x/23)*7*this.unit;dog.angle=Math.sin(dog.x/35)*4;trail.clear();if(!this.reduced){for(let i=0;i<5;i++){trail.lineStyle(3-i*.35,0xffe8a6,.4-i*.055);trail.beginPath();trail.moveTo(dog.x-65*this.unit-i*13,dog.y+(i-2)*12);trail.lineTo(dog.x-150*this.unit-i*14,dog.y+(i-2)*12);trail.strokePath();}}
  const caught=[...this.objects].filter(o=>o.x<dog.x+32*this.unit);if(caught.length){if(hooks.onPop(caught.length,null,true)){for(const o of caught)this.pop(o,false);}else {for(const o of caught)this.remove(o);}}if(dog.x-last>65){last=dog.x;this.burst(dog.x-60*this.unit,dog.y+30,0xfff3a4,5,true);}},onComplete:()=>{dog.destroy();trail.destroy();this.sweeping=false;if(!this.reduced)this.cameras.main.shake(100,.004);}});
  }
- update(_,dt){this.replenish+=dt;if(this.replenish>=55){this.replenish=0;this.fill();}for(const o of [...this.objects]){if(o.y>this.scale.height+100||o.y<-this.scale.height*1.3||!Number.isFinite(o.y)){this.remove(o);continue;}o.shadow.setPosition(o.x+2,o.y+o.r*.28);}}
+ drawHint(dt){
+  this.hintRing.clear();
+  if(!hooks.canPop()||this.sweeping)return;
+  this.hintDelay-=dt;
+  if(this.hintDelay<=0){
+    this.hintDelay=900;
+    const seen=new Set();
+    this.hintGroup=[];
+    for(const object of this.objects){
+      if(seen.has(object)||object.y<object.r)continue;
+      const group=connectedGroup(object,this.objects,7*this.unit);
+      for(const member of group)seen.add(member);
+      if(group.length>=2&&group.length>this.hintGroup.length)this.hintGroup=group;
+    }
+  }
+  this.hintRing.lineStyle(2,0xffe599,.85);
+  for(const object of this.hintGroup)if(this.objects.has(object))this.hintRing.strokeCircle(object.x,object.y,object.r*1.03);
+ }
+ update(_,dt){this.drawHint(dt);this.replenish+=dt;if(this.replenish>=55){this.replenish=0;this.fill();}for(const o of [...this.objects]){if(o.y>this.scale.height+100||o.y<-this.scale.height*1.3||!Number.isFinite(o.y)){this.remove(o);continue;}o.shadow.setPosition(o.x+2,o.y+o.r*.28);}}
 };}

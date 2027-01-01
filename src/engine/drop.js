@@ -10,12 +10,14 @@ export function startDrop(theme, audio, recordPops, leave) {
   const pieces = new Map();
   const bestKey = 'pop-therapy:drop-best';
   let score, lives, wave, catches, target, elapsed, clock, frame, running;
+  let previewMs = 0, perfect = true;
+  const card = panel.querySelector('.wave-card');
   let best = 0;
   try { best = Number(localStorage.getItem(bestKey)) || 0; } catch {}
   function drawStats() {
     panel.querySelector('.drop-stats').textContent = 'Wave ' + wave + ' · ' + score + ' pts · ' + lives + ' lives';
     targetLabel.textContent = 'Catch ' + (target.label || target.id) + ' · ' + catches + '/4';
-    targetImage.src = target.asset;
+
   }
   function clear() {
     pieces.clear();
@@ -26,7 +28,13 @@ export function startDrop(theme, audio, recordPops, leave) {
     catches = 0;
     elapsed = 0;
     clear();
-    spawn(true);
+    perfect = true;
+    previewMs = 1200;
+    targetImage.src = target.asset;
+    card.querySelector('small').textContent = 'WAVE ' + wave;
+    card.querySelector('img').src = target.asset;
+    card.querySelector('strong').textContent = 'Catch ' + (target.label || target.id);
+    card.hidden = false;
     drawStats();
   }
   function spawn(forceTarget) {
@@ -43,7 +51,7 @@ export function startDrop(theme, audio, recordPops, leave) {
     const piece = {item, y: 0};
     pieces.set(button, piece);
     field.append(button);
-    button.onclick = () => {
+    const catchPiece = () => {
       if (!running || !pieces.delete(button)) return;
       button.remove();
       audio.unlock();
@@ -52,14 +60,25 @@ export function startDrop(theme, audio, recordPops, leave) {
       catches++;
       recordPops();
       audio.play(item.sound);
+      panel.querySelector('.drop-feedback').textContent = '+' + 100 * wave + ' · ' + catches + '/4';
       if (catches === 4) {
+        if (perfect) { score += 200 * wave; lives = Math.min(3, lives + 1); }
+        audio.play('wave');
         wave++;
-        panel.querySelector('.drop-feedback').textContent = 'Wave ' + wave + ' — new target!';
+        panel.querySelector('.drop-feedback').textContent = perfect ? 'Perfect wave! +' + 200 * (wave - 1) : 'Wave cleared!';
         chooseTarget();
       } else drawStats();
     };
+    button.onpointerdown = event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      catchPiece();
+    };
+    button.onclick = event => { if (event.detail === 0) catchPiece(); };
   }
   function loseLife(reason) {
+    perfect = false;
+    audio.play('miss');
     lives--;
     panel.querySelector('.drop-feedback').textContent = reason;
     drawStats();
@@ -76,7 +95,13 @@ export function startDrop(theme, audio, recordPops, leave) {
     if (!running) return;
     const dt = Math.min(50, now - clock);
     clock = now;
-    if (!document.hidden) {
+    if (!document.hidden && previewMs > 0) {
+      previewMs -= dt;
+      if (previewMs <= 0) {
+        card.hidden = true;
+        spawn(true);
+      }
+    } else if (!document.hidden) {
       elapsed += dt;
       if (elapsed >= Math.max(410, 900 - wave * 45)) {
         elapsed = 0;
@@ -108,6 +133,7 @@ export function startDrop(theme, audio, recordPops, leave) {
     running = false;
     cancelAnimationFrame(frame);
     clear();
+    card.hidden = true;
     panel.hidden = true;
     leave();
   };

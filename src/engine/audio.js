@@ -1,11 +1,73 @@
+const tones = {
+  pop: [480, 155, .095, 'sine'],
+  squeak: [980, 390, .12, 'triangle'],
+  clink: [1250, 650, .13, 'sine'],
+  bark: [230, 80, .13, 'triangle'],
+  miss: [255, 130, .11, 'triangle'],
+  wave: [470, 910, .17, 'sine']
+};
+
 export class Sound {
- constructor(enabled=true){this.enabled=enabled;this.ctx=null;this.last=0;this.sampleIndex=0;
- this.samples=['raspberry','sputter'].map(name=>{const sample=new Audio('/src/media/'+name+'.mp3');sample.preload='auto';return sample;});}
- unlock(){if(!this.enabled)return;try{this.ctx??=new (window.AudioContext||window.webkitAudioContext)();if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});}catch{}}
- play(type='pop'){if(!this.enabled)return;
- if(type==='fart'){
-   const sample=this.samples[this.sampleIndex++%this.samples.length];
-   sample.currentTime=0;sample.volume=.8;sample.play().catch(()=>{});return;
- }
- if(!this.ctx||this.ctx.state!=='running')return;const t=this.ctx.currentTime;if(t-this.last<.045)return;this.last=t;const sound={pop:[440,100,.10,'sine',.15],squeak:[1100,360,.13,'triangle',.13],clink:[1300,580,.15,'sine',.10],bark:[210,65,.18,'triangle',.16]}[type]||[440,100,.10,'sine',.1];const [a,b,d,w,v]=sound;const osc=this.ctx.createOscillator(), gain=this.ctx.createGain();osc.type=w;osc.frequency.setValueAtTime(a,t);osc.frequency.exponentialRampToValueAtTime(b,t+d);gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(v,t+.009);gain.gain.exponentialRampToValueAtTime(.001,t+d);osc.connect(gain);gain.connect(this.ctx.destination);osc.start(t);osc.stop(t+d+.02);osc.onended=()=>{osc.disconnect();gain.disconnect()};}
+  constructor(enabled = true) {
+    this.enabled = enabled;
+    this.samples = [];
+    this.next = 0;
+  }
+
+  unlock() {
+    if (!this.enabled) return;
+    try {
+      if (!this.ctx) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.bus = this.ctx.createDynamicsCompressor();
+        this.bus.threshold.value = -18;
+        this.bus.connect(this.ctx.destination);
+        for (const name of ['raspberry', 'sputter']) this.loadSample(name);
+      }
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    } catch {}
+  }
+
+  async loadSample(name) {
+    try {
+      const response = await fetch('/src/media/' + name + '.mp3');
+      if (!response.ok) return;
+      const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
+      const data = buffer.getChannelData(0);
+      let sum = 0;
+      for (const value of data) sum += value * value;
+      const rms = Math.sqrt(sum / data.length);
+      this.samples.push({buffer, volume: Math.min(.35, .020 / Math.max(.001, rms))});
+    } catch {}
+  }
+
+  play(type = 'pop') {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx || !this.bus) return;
+    const t = this.ctx.currentTime;
+    const gain = this.ctx.createGain();
+    let source, stopAt;
+    if (type === 'fart' && this.samples.length) {
+      const sample = this.samples[this.next++ % this.samples.length];
+      source = this.ctx.createBufferSource();
+      source.buffer = sample.buffer;
+      gain.gain.value = sample.volume;
+    } else {
+      const [high, low, duration, wave] = tones[type] || tones.pop;
+      source = this.ctx.createOscillator();
+      source.type = wave;
+      source.frequency.setValueAtTime(high, t);
+      source.frequency.exponentialRampToValueAtTime(low, t + duration);
+      gain.gain.setValueAtTime(.001, t);
+      gain.gain.exponentialRampToValueAtTime(.15, t + .008);
+      gain.gain.exponentialRampToValueAtTime(.001, t + duration);
+      stopAt = t + duration + .01;
+    }
+    source.connect(gain);
+    gain.connect(this.bus);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start(t);
+    if (stopAt) source.stop(stopAt);
+  }
 }
