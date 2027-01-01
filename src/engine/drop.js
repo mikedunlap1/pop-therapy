@@ -12,6 +12,7 @@ export function startDrop(theme, audio, recordPops, leave) {
   let score, lives, wave, catches, target, elapsed, clock, frame, running;
   let previewMs = 0, perfect = true;
   const card = panel.querySelector('.wave-card');
+  let decoysLeft = 1, lastLane = -1;
   let best = 0;
   try { best = Number(localStorage.getItem(bestKey)) || 0; } catch {}
   function drawStats() {
@@ -29,6 +30,7 @@ export function startDrop(theme, audio, recordPops, leave) {
     elapsed = 0;
     clear();
     perfect = true;
+    decoysLeft = 1;
     previewMs = 1200;
     targetImage.src = target.asset;
     card.querySelector('small').textContent = 'WAVE ' + wave;
@@ -37,13 +39,17 @@ export function startDrop(theme, audio, recordPops, leave) {
     card.hidden = false;
     drawStats();
   }
-  function spawn(forceTarget) {
-    const match = forceTarget || Math.random() < .52;
+  function spawn() {
+    const match = decoysLeft === 0;
+    if (match) decoysLeft = 1 + Math.floor(Math.random() * 3);
+    else decoysLeft--;
     const item = match ? target : mix(theme.items.filter(other => other !== target));
     const button = document.createElement('button');
     button.className = 'falling';
     button.setAttribute('aria-label', item.label || item.id);
-    button.style.left = (12 + Math.random() * 76) + '%';
+    const lane = mix([0,1,2,3].filter(value => value !== lastLane));
+    lastLane = lane;
+    button.style.left = (13 + lane * 24 + Math.random() * 2) + '%';
     const img = new Image();
     img.alt = '';
     img.src = item.asset;
@@ -55,11 +61,11 @@ export function startDrop(theme, audio, recordPops, leave) {
       if (!running || !pieces.delete(button)) return;
       button.remove();
       audio.unlock();
+      audio.play(item.sound);
       if (!match) return loseLife('Wrong item');
       score += 100 * wave;
       catches++;
       recordPops();
-      audio.play(item.sound);
       panel.querySelector('.drop-feedback').textContent = '+' + 100 * wave + ' · ' + catches + '/4';
       if (catches === 4) {
         if (perfect) { score += 200 * wave; lives = Math.min(3, lives + 1); }
@@ -99,16 +105,16 @@ export function startDrop(theme, audio, recordPops, leave) {
       previewMs -= dt;
       if (previewMs <= 0) {
         card.hidden = true;
-        spawn(true);
+        spawn();
       }
     } else if (!document.hidden) {
       elapsed += dt;
-      if (elapsed >= Math.max(410, 900 - wave * 45)) {
+      if (elapsed >= Math.max(340, 650 - wave * 35)) {
         elapsed = 0;
-        spawn(![...pieces.values()].some(p => p.item === target));
+        spawn();
       }
       for (const [button, piece] of pieces) {
-        piece.y += dt / Math.max(1700, 4250 - wave * 205);
+        piece.y += dt / Math.max(1550, 3430 - wave * 170);
         button.style.top = (piece.y * 100) + '%';
         if (piece.y >= 1) {
           pieces.delete(button);

@@ -10,7 +10,7 @@ export default {
  {id:'treat',weight:13,radius:29,color:0xffb745,sound:'pop'},
  {id:'frisbee',weight:12,radius:31,color:0xff6c7e,sound:'pop'},
  {id:'paw',weight:13,radius:28,color:0xc6a2ff,sound:'pop'},
- {id:'collar',weight:11,radius:30,color:0x64e5b9,sound:'clink'}].map(i=>({...i,asset:root+i.id+'.webp'})),
+ {id:'collar',weight:11,radius:30,color:0x64e5b9,sound:'clink'}].map(i=>({...i,sound:i.id==='poop'?'fart':i.id,asset:root+i.id+'.webp'})),
  lines:['Daisy approves. Probably.','Unpaid backyard therapist.','That was deeply unnecessary.','No meetings. Just snacks.','Daisy demands a treat.','Certified chaos.'],
  special:{name:'DAISY ZOOMIES!',sound:'bark',every:50}
 };

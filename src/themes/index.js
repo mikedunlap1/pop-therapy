@@ -30,7 +30,7 @@ export const skins = {
     lines: ['From the top. Again.', 'Practice moved AGAIN?!', 'Please read the band email.'] },
   ra: { name: 'Ohio State RA Pop', icon: '🌰', power: 'Room Check',
     backdrop: ['#ba0c2f', '#474c52'], motif: 'O',
-    items: [['crossed-m','crossed-out M'],['buckeye','buckeye nut'],['freshman','freshman'],['jacket','varsity jacket']],
+    items: [['crossed-m','crossed-out M'],['buckeye','buckeye nut'],['freshman','freshman'],['jacket','varsity jacket'],['donut','Buckeye Donuts'],['locked','locked-out student'],['sophomore','sophomore with alcohol']],
     lines: ['Quiet hours started an hour ago.', 'Who propped the door open?', 'That M had to go.'] }
 };
 
@@ -43,7 +43,7 @@ export function makeTheme(id) {
     background: picture(skin.motif, skin.backdrop),
     mascot, peek: mascot, resting: mascot,
     items: skin.items.map(([id, label]) => ({
-      id, label, asset: '/src/media/' + id + '.webp', weight: 10, radius: 30, color: 0xffda8c, sound: 'pop'
+      id, label, asset: '/src/media/' + id + '.webp', weight: 10, radius: 30, color: 0xffda8c, sound: id
     })),
     special: { name: skin.power.toUpperCase() + '!', every: 50, sound: 'clink' }
   };
