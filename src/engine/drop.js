@@ -13,6 +13,8 @@ export function startDrop(theme, audio, recordPops, leave) {
   let previewMs = 0, perfect = true;
   const card = panel.querySelector('.wave-card');
   let decoysLeft = 1, lastLane = -1;
+  const poopies = theme.items.find(item => item.id === 'poop');
+  let openingGoal, openingDecoy;
   let best = 0;
   try { best = Number(localStorage.getItem(bestKey)) || 0; } catch {}
   function drawStats() {
@@ -25,7 +27,11 @@ export function startDrop(theme, audio, recordPops, leave) {
     field.replaceChildren();
   }
   function chooseTarget() {
-    target = mix(theme.items.filter(item => item !== target));
+    if (poopies && wave === openingGoal) {
+      target = poopies;
+    } else {
+      target = mix(theme.items.filter(item => item !== target && !(item === poopies && wave < openingGoal)));
+    }
     catches = 0;
     elapsed = 0;
     clear();
@@ -43,7 +49,9 @@ export function startDrop(theme, audio, recordPops, leave) {
     const match = decoysLeft === 0;
     if (match) decoysLeft = 1 + Math.floor(Math.random() * 3);
     else decoysLeft--;
-    const item = match ? target : mix(theme.items.filter(other => other !== target));
+    const featuredDecoy = !match && openingDecoy && target !== poopies;
+    const item = match ? target : featuredDecoy ? poopies : mix(theme.items.filter(other => other !== target));
+    openingDecoy = false;
     const button = document.createElement('button');
     button.className = 'falling';
     button.setAttribute('aria-label', item.label || item.id);
@@ -128,6 +136,9 @@ export function startDrop(theme, audio, recordPops, leave) {
   function begin() {
     cancelAnimationFrame(frame);
     score = 0; lives = 3; wave = 1; running = true; clock = performance.now();
+    target = null;
+    openingGoal = poopies ? 1 + Math.floor(Math.random() * 3) : 0;
+    openingDecoy = Boolean(poopies);
     result.hidden = true;
     panel.querySelector('.drop-feedback').textContent = 'Let everything else fall.';
     chooseTarget();
