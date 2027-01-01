@@ -37,7 +37,7 @@ export class Sound {
       let sum = 0;
       for (const value of data) sum += value * value;
       const rms = Math.sqrt(sum / data.length);
-      this.samples.push({buffer, volume: Math.min(.35, .020 / Math.max(.001, rms))});
+      this.samples.push({buffer, volume: Math.min(.35, .006 / Math.max(.001, rms))});
     } catch {}
   }
 
