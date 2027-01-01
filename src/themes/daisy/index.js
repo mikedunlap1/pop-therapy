@@ -5,7 +5,7 @@ export default {
  items:[
  {id:'ball',weight:18,radius:29,color:0xd9f45a,sound:'squeak'},
  {id:'bone',weight:14,radius:30,color:0xffdf9c,sound:'pop'},
- {id:'poop',weight:9,radius:30,color:0xb57139,sound:'fart'},
+ {id:'poop',label:'poopies',weight:9,radius:30,color:0xb57139,sound:'fart'},
  {id:'bowl',weight:10,radius:31,color:0x35d8e8,sound:'clink'},
  {id:'treat',weight:13,radius:29,color:0xffb745,sound:'pop'},
  {id:'frisbee',weight:12,radius:31,color:0xff6c7e,sound:'pop'},
