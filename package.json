@@ -1,1 +1,1 @@
-{"name":"pop-therapy","version":"6.0.0","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","check":"node scripts/check.mjs","preview":"python3 -m http.server 4173 --directory dist"}}
+{"name":"pop-therapy","version":"6.1.0","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","check":"node scripts/check.mjs","preview":"python3 -m http.server 4173 --directory dist"}}

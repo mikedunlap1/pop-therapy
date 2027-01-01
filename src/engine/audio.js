@@ -17,7 +17,9 @@ export class Sound {
   unlock() {
     if (!this.enabled) return;
     try {
-      if (!this.ctx) {
+      if (!this.ctx || this.ctx.state === 'closed') {
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+        this.samples.clear();
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         this.bus = this.ctx.createDynamicsCompressor();
         this.bus.threshold.value = -12;
@@ -45,7 +47,10 @@ export class Sound {
   }
 
   sample(name) {
-    if (!this.samples.has(name)) this.samples.set(name, this.loadSample(name));
+    if (!this.samples.has(name)) this.samples.set(name, this.loadSample(name).then(sample => {
+      if (!sample) this.samples.delete(name);
+      return sample;
+    }));
     return this.samples.get(name);
   }
 
